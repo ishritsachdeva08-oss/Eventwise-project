@@ -43,6 +43,7 @@ footer{margin-top:20px;color:var(--mute);font-size:.88rem}
 <h2 id="f">Event details</h2>
 <label for="res">Resource to estimate</label><select id="res"></select>
 <label for="type">Event type</label><select id="type"></select>
+<div id="seasonrow" hidden><label for="season">Season <span class="hint">(water need is higher in summer)</span></label><select id="season"></select></div>
 <label for="att">Expected attendance <span class="hint">(people)</span></label><input id="att" type="number" inputmode="numeric" min="1" value="450">
 <label for="dur">Duration <span class="hint">(hours, 0.5–12)</span></label><input id="dur" type="number" step="0.5" min="0.5" max="12" value="3">
 <label class="chk"><input id="rec" type="checkbox" checked> Held every year</label>
@@ -66,6 +67,8 @@ const M = /*MODEL*/;
 function predictLinear(m, x){let s=m.linear.intercept;for(const f of m.features)s+=m.linear.coef[f]*(x[f]||0);return s}
 function predictTree(m, x){const t=m.tree;let i=0;while(t.left[i]!==-1){i=x[m.features[t.feature[i]]]<=t.threshold[i]?t.left[i]:t.right[i]}return t.value[i]}
 function featureValue(f,p){
+  if(f.indexOf("att_x_season_")===0)return p.season===f.slice(13)?p.att:0;   /* attendance in this season (water models only) */
+  if(f.indexOf("season_")===0)return p.season===f.slice(7)?1:0;
   if(f==="expected_attendance")return p.att;
   if(f==="duration_hours")return p.dur;
   if(f==="recurring_annually")return p.rec?1:0;
@@ -82,6 +85,7 @@ function validate(m, p){
   if(p.dur<0.5||p.dur>12)return "Duration must be between 0.5 and 12 hours.";
   if(p.buf<0||p.buf>50)return "Safety buffer must be between 0 and 50 percent.";
   if(!m.event_types.includes(p.type)&&p.type!=="Other")return "Choose an event type from the list.";
+  if(m.seasons&&!m.seasons.includes(p.season))return "Choose a season from the list.";
   return "";
 }
 function estimateOne(m, p, name){
@@ -91,7 +95,7 @@ function estimateOne(m, p, name){
   if(p.att<a0||p.att>a1)w.push("Attendance is outside the training range ("+a0+"–"+a1+"). This is extrapolation; be extra cautious.");
   if(p.dur<d0||p.dur>d1)w.push("Duration is outside the training range ("+d0+"–"+d1+" hours).");
   if(R.rmse>0.3*final)w.push("The typical error for "+name.toLowerCase()+" is large compared with this estimate, so treat it as a rough guide and check it by hand.");
-  return {lin,tre,final,w,rmse:R.rmse,unit:R.unit,per:R.per_square,demo:R.placeholder};
+  return {lin,tre,final,w,rmse:R.rmse,unit:R.unit,per:R.per_square,demo:R.placeholder,lpu:R.litres_per_unit};
 }
 function estimate(m,p){const parts=m.groups[p.res].map(n=>estimateOne(m,p,n));const w=[...new Set(parts.flatMap(r=>r.w))];return {parts,w}}
 if(typeof document!=="undefined"){
@@ -99,6 +103,8 @@ if(typeof document!=="undefined"){
   const WHAT={"Chairs":"chairs","Water requirement":"water","Tables":"tables"};
   Object.keys(M.groups).forEach(r=>{const o=document.createElement("option");o.textContent=r;$("res").appendChild(o)});
   M.event_types.forEach(t=>{const o=document.createElement("option");o.textContent=t;$("type").appendChild(o)});
+  M.seasons.forEach(t=>{const o=document.createElement("option");o.textContent=t;$("season").appendChild(o)});
+  $("season").value="Winter";
   $("nt").textContent=M.n_test;
   function renderTable(){const g=$("res").value;$("mt").textContent=g.toLowerCase();
   $("tbl").innerHTML="<tr><th>Model</th><th>MAE</th><th>RMSE</th><th>R²</th></tr>"+M.groups[g].map(n=>{const R=M.resources[n];
@@ -107,23 +113,24 @@ if(typeof document!=="undefined"){
   if(FEEDBACK_URL){$("fb").innerHTML='<a href="'+FEEDBACK_URL+'" target="_blank" rel="noopener">share your feedback</a>';$("fbw").hidden=false}
   const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
   function setResource(){const g=$("res").value;
-    $("rname").textContent=g;$("bufhint").textContent="(% extra "+(WHAT[g]||g.toLowerCase())+", 0–50)";renderTable()}
+    $("rname").textContent=g;$("seasonrow").hidden=!M.groups[g].some(n=>M.resources[n].uses_season);$("bufhint").textContent="(% extra "+(WHAT[g]||g.toLowerCase())+", 0–50)";renderTable()}
   function reset(){   /* any change clears the old result so a stale number is never shown; nothing is calculated until Estimate is pressed */
     setResource();$("err").textContent="";$("warns").innerHTML="";
     $("bigs").innerHTML='<div class="mute">Press Estimate to see the '+esc($("res").value.toLowerCase())+' estimate.</div>'}
   function run(){
     const g=$("res").value;setResource();
-    const p={res:g,type:$("type").value,att:parseFloat($("att").value),dur:parseFloat($("dur").value),rec:$("rec").checked,buf:parseFloat($("buf").value)};
+    const p={res:g,type:$("type").value,att:parseFloat($("att").value),dur:parseFloat($("dur").value),rec:$("rec").checked,buf:parseFloat($("buf").value),season:$("season").value};
     const e=validate(M,p);$("err").textContent=e;$("warns").innerHTML="";
     if(e){$("bigs").innerHTML='<div class="mute">Fix the input on the left to see the estimate for '+esc(g.toLowerCase())+'.</div>';return}
     const r=estimate(M,p);
-    $("bigs").innerHTML=r.parts.map((x,i)=>{const n=Math.min(150,Math.max(1,Math.round(x.final/x.per)));const one=x.unit.split(" (")[0].replace(/s$/,"");
+    const many=r.parts.length>1,note=many?'<div class="mute" style="margin-bottom:12px"><b>Either / or:</b> these are two ways to supply the same water. Arrange the containers <b>or</b> the bottles, not both.</div>':"";
+    $("bigs").innerHTML=note+r.parts.map((x,i)=>{const n=Math.min(150,Math.max(1,Math.round(x.final/x.per)));const one=x.unit.split(" (")[0].replace(/s$/,"");
       const lo=Math.max(0,Math.round(x.lin-x.rmse)),hi=Math.round(x.lin+x.rmse);
-      return '<div class="part"><div class="pname">'+esc(M.groups[g][i])+'</div><div class="big"><span>'+x.final+'</span><small>'+esc(x.unit)+'</small></div><div class="hall" aria-hidden="true">'+"<i></i>".repeat(n)+'</div><div class="mute">Each square = '+x.per+' '+(x.per===1?one:esc(x.unit.split(" (")[0]))+(x.final/x.per>150?' (display capped)':'')+'.</div><div class="kv"><b>Method</b><span>Machine-learning model: '+esc(M.final_model)+'</span><b>Raw model estimate</b><span>'+x.lin.toFixed(1)+' '+esc(x.unit)+'</span><b>Safety buffer</b><span>'+p.buf+'% → '+x.lin.toFixed(1)+' × '+(1+p.buf/100).toFixed(2)+' = '+(x.lin*(1+p.buf/100)).toFixed(1)+', rounded up to '+x.final+'</span><b>Typical error</b><span>about ±'+x.rmse.toFixed(x.rmse<10?1:0)+' '+esc(x.unit)+' on test data (rough range '+lo+'–'+hi+' before buffer)</span><b>Decision tree says</b><span>'+x.tre.toFixed(0)+' '+esc(x.unit)+' (comparison only)</span></div></div>'}).join("");
+      return '<div class="part"><div class="pname">'+(many?(i===0?"Option A – ":"Option B – "):"")+esc(M.groups[g][i])+'</div><div class="big"><span>'+x.final+'</span><small>'+esc(x.unit)+'</small></div><div class="hall" aria-hidden="true">'+"<i></i>".repeat(n)+'</div><div class="mute">Each square = '+x.per+' '+(x.per===1?one:esc(x.unit.split(" (")[0]))+(x.final/x.per>150?' (display capped)':'')+'.</div><div class="kv"><b>Method</b><span>Machine-learning model: '+esc(M.final_model)+'</span><b>Raw model estimate</b><span>'+x.lin.toFixed(1)+' '+esc(x.unit)+'</span><b>Safety buffer</b><span>'+p.buf+'% → '+x.lin.toFixed(1)+' × '+(1+p.buf/100).toFixed(2)+' = '+(x.lin*(1+p.buf/100)).toFixed(1)+', rounded up to '+x.final+'</span>'+(x.lpu?'<b>Total water</b><span>about '+Math.round(x.final*x.lpu)+' litres ('+p.season+')</span>':"")+'<b>Typical error</b><span>about ±'+x.rmse.toFixed(x.rmse<10?1:0)+' '+esc(x.unit)+' on test data (rough range '+lo+'–'+hi+' before buffer)</span><b>Decision tree says</b><span>'+x.tre.toFixed(0)+' '+esc(x.unit)+' (comparison only)</span></div></div>'}).join("");
     $("warns").innerHTML=r.w.map(t=>'<div class="warn">'+esc(t)+"</div>").join("");
   }
   $("go").addEventListener("click",run);
-  ["res","type","rec"].forEach(id=>$(id).addEventListener("change",reset));
+  ["res","type","rec","season"].forEach(id=>$(id).addEventListener("change",reset));
   ["att","dur","buf"].forEach(id=>$(id).addEventListener("input",reset));
   ["att","dur","buf"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")run()}));
   reset();

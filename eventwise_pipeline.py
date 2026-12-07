@@ -135,6 +135,11 @@ df = df[ok]; log.append(("Dropped negative / impossible values", n - len(df)))
 
 df["event_date"] = pd.to_datetime(df["event_date"])
 df = df.sort_values("event_date").reset_index(drop=True)
+# Season comes from the event month (India): Summer Mar-Jun, Monsoon Jul-Sep, Winter Oct-Feb. Only the water models use it.
+SEASON_OF_MONTH = {1: "Winter", 2: "Winter", 3: "Summer", 4: "Summer", 5: "Summer", 6: "Summer",
+                   7: "Monsoon", 8: "Monsoon", 9: "Monsoon", 10: "Winter", 11: "Winter", 12: "Winter"}
+SEASONS = sorted(set(SEASON_OF_MONTH.values()))
+df["season"] = df["event_date"].dt.month.map(SEASON_OF_MONTH)
 print(pd.DataFrame(log, columns=["Cleaning step", "Rows affected"]).to_string(index=False))
 print(f"\nRows read: {len(raw)} | usable after cleaning: {len(df)} | removed: {len(raw) - len(df)}")
 df.to_csv(DATA / "eventwise_clean.csv", index=False)
@@ -158,14 +163,22 @@ def make_features(frame):
     for t in EVENT_TYPES: out[f"event_type_{t}"] = (frame["event_type"] == t).astype(int)
     for t in EVENT_TYPES: out[f"att_x_{t}"] = out["expected_attendance"] * out[f"event_type_{t}"]
     for t in EVENT_TYPES: out[f"attdur_x_{t}"] = out["expected_attendance"] * out["duration_hours"] * out[f"event_type_{t}"]
+    # season columns (used ONLY by the water models; extra litres per person in a season = attendance x season)
+    seas = frame["season"] if "season" in frame.columns else pd.Series("Winter", index=frame.index)
+    for z in SEASONS: out[f"season_{z}"] = (seas == z).astype(int)
+    for z in SEASONS: out[f"att_x_season_{z}"] = out["expected_attendance"] * out[f"season_{z}"]
     return out
 
 df["is_long_event"] = (df["duration_hours"] >= 4).astype(int)            # new feature
-X = make_features(df)
+X_all = make_features(df)
+FEATURES_WATER = list(X_all.columns)                                                   # 22 base columns + 6 season columns
+FEATURES = [c for c in FEATURES_WATER if not c.startswith(("season_", "att_x_season_"))]   # chairs and tables: the 22 base columns
+X = X_all[FEATURES]
 X_plain = X[[c for c in X.columns if not c.startswith(("att_x_", "attdur_x_"))]]   # same data WITHOUT interaction terms (for comparison)
 y = df["chairs_required"]
-FEATURES = list(X.columns)
-assert "actual_attendance" not in FEATURES and "chairs_required" not in FEATURES   # leakage guard
+assert FEATURES_WATER[:len(FEATURES)] == FEATURES                                      # season columns are only appended at the end
+for _f in (FEATURES, FEATURES_WATER):
+    assert "actual_attendance" not in _f and "chairs_required" not in _f               # leakage guard
 print("Features used:", FEATURES)
 
 # %% [markdown]
@@ -347,7 +360,7 @@ print("Saved", OUT / "EventWise_Excel_Calculations.xlsx")
 
 # %%
 RESOURCES = {"Chairs": ("chairs_required", "chairs", False), "Water containers": ("water_containers_required", "water containers (20 L)", True),
-             "Water bottles": ("water_bottles_required", "water bottles (500 ml)", True),
+             "Water bottles": ("water_bottles_required", "water bottles (100 ml)", True),
              "Tables": ("tables_required", "tables", True)}
 def tree_to_dict(t):
     s = t.tree_
@@ -357,15 +370,18 @@ RESOURCES = {k: v for k, v in RESOURCES.items() if v[0] in df.columns}   # only 
 resources_export, extra_rows = {}, []
 for rname, (col, unit, placeholder) in RESOURCES.items():
     yr = df[col]; ytr, yte = yr.loc[X_train.index], yr.loc[x_test.index]
-    l = LinearRegression().fit(X_train, ytr); d = DecisionTreeRegressor(**dt_params, random_state=SEED).fit(X_train, ytr)
-    f = RandomForestRegressor(n_estimators=100, **rf_params, random_state=SEED).fit(X_train, ytr)      # scores only (not exported)
+    use = FEATURES_WATER if col.startswith("water") else FEATURES          # water models also see the season
+    Xtr, Xte = X_all.loc[X_train.index, use], X_all.loc[x_test.index, use]
+    l = LinearRegression().fit(Xtr, ytr); d = DecisionTreeRegressor(**dt_params, random_state=SEED).fit(Xtr, ytr)
+    f = RandomForestRegressor(n_estimators=100, **rf_params, random_state=SEED).fit(Xtr, ytr)      # scores only (not exported)
     sc = {"Baseline (training mean)": reg_scores(yte, np.full(len(yte), ytr.mean())),
-          "Linear Regression": reg_scores(yte, l.predict(x_test)), "Decision Tree": reg_scores(yte, d.predict(x_test)),
-          "Random Forest": reg_scores(yte, f.predict(x_test))}
+          "Linear Regression": reg_scores(yte, l.predict(Xte)), "Decision Tree": reg_scores(yte, d.predict(Xte)),
+          "Random Forest": reg_scores(yte, f.predict(Xte))}
+    lin_coef = dict(zip(use, map(float, l.coef_))); lin_coef = {k: lin_coef.get(k, 0.0) for k in FEATURES_WATER}   # unused columns -> 0
     for k, v in sc.items(): extra_rows.append([rname, k, round(v["MAE"], 2), round(v["RMSE"], 2), round(v["R2"], 3)])
-    resources_export[rname] = {"unit": unit, "placeholder": placeholder, "per_square": 10 if col in ("chairs_required", "water_bottles_required") else 1,
-        "rmse": sc["Linear Regression"]["RMSE"], "linear": {"intercept": float(l.intercept_), "coef": dict(zip(FEATURES, map(float, l.coef_)))},
-        "tree": tree_to_dict(d), "metrics": {k: {m: round(float(v[m]), 3) for m in ("MAE", "RMSE", "R2")} for k, v in sc.items()}}
+    resources_export[rname] = {"unit": unit, "placeholder": placeholder, "per_square": {"chairs_required": 10, "water_bottles_required": 50}.get(col, 1),
+        "rmse": sc["Linear Regression"]["RMSE"], "linear": {"intercept": float(l.intercept_), "coef": lin_coef},
+        "uses_season": col.startswith("water"), "litres_per_unit": {"water_containers_required": 20, "water_bottles_required": 0.1}.get(col), "tree": tree_to_dict(d), "metrics": {k: {m: round(float(v[m]), 3) for m in ("MAE", "RMSE", "R2")} for k, v in sc.items()}}
 print(pd.DataFrame(extra_rows, columns=["Resource", "Model", "MAE", "RMSE", "R2"]).to_string(index=False))
 
 # %% [markdown]
@@ -417,7 +433,7 @@ for bad in [(-5, 2, 1, "Assembly"), ("abc", 2, 1, "Assembly"), (200, 2, 1, "Disc
 GROUPS = {"Chairs": ["Chairs"], "Water requirement": ["Water containers", "Water bottles"], "Tables": ["Tables"]}   # dropdown groups
 GROUPS = {g: [n for n in ns if n in resources_export] for g, ns in GROUPS.items()}
 GROUPS = {g: ns for g, ns in GROUPS.items() if ns}
-export = {"project": "EventWise", "data_is_synthetic": True, "features": FEATURES, "event_types": EVENT_TYPES,
+export = {"project": "EventWise", "data_is_synthetic": True, "features": FEATURES_WATER, "event_types": EVENT_TYPES, "seasons": SEASONS,
           "train_range": TRAIN_RANGE, "n_train": int(len(X_train)), "n_test": int(len(x_test)),
           "metrics_test": results.loc[list(models)].to_dict("index"),
           "linear": {"intercept": float(lr.intercept_), "coef": dict(zip(FEATURES, map(float, lr.coef_)))},
@@ -444,7 +460,7 @@ summary = {"rows_raw": int(len(raw)), "rows_clean": int(len(df)), "cleaning_log"
            "lr_coef": coef.to_dict(), "lr_intercept": float(lr.intercept_), "final_model": final_name,
            "extra_rows": extra_rows, "type_counts": df.event_type.value_counts().to_dict(),
            "best_model": best_name, "dt_params": dt_params, "rf_params": rf_params, "ablation_plain_lr": ablation, "chairs_per_person": chairs_per_person,
-           "n_features": len(FEATURES), "manual_10": manual.values.tolist()}
+           "n_features": len(FEATURES), "n_features_water": len(FEATURES_WATER), "seasons": SEASONS, "manual_10": manual.values.tolist()}
 (OUT / "results_summary.json").write_text(json.dumps(summary, indent=1))
 
 # %% [markdown]

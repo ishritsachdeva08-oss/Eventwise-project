@@ -21,6 +21,10 @@ def load_model():
 
 # ---------- model logic (mirrors the JavaScript on the website) ----------
 def feature_value(f, p):
+    if f.startswith("att_x_season_"):
+        return p["att"] if p["season"] == f[len("att_x_season_"):] else 0
+    if f.startswith("season_"):
+        return 1 if p["season"] == f[len("season_"):] else 0
     if f == "expected_attendance":
         return p["att"]
     if f == "duration_hours":
@@ -65,6 +69,8 @@ def validate(m, p):
         return "Safety buffer must be between 0 and 50 percent."
     if p["type"] not in m["event_types"]:
         return "Choose an event type from the list."
+    if p.get("season") not in m["seasons"]:
+        return "Choose a season from the list."
     return ""
 
 
@@ -85,7 +91,7 @@ def estimate_one(m, p, name):
         warns.append(f"The typical error for {name.lower()} is large compared with this estimate, "
                      "so treat it as a rough guide and check it by hand.")
     return {"name": name, "lin": lin, "tre": tre, "final": final, "warns": warns,
-            "rmse": R["rmse"], "unit": R["unit"], "per": R["per_square"]}
+            "rmse": R["rmse"], "unit": R["unit"], "per": R["per_square"], "lpu": R.get("litres_per_unit")}
 
 
 # ---------- page ----------
@@ -106,6 +112,12 @@ def main():
         what = {"Chairs": "chairs", "Water requirement": "water", "Tables": "tables"}.get(group, group.lower())
         with st.form("estimate_form"):
             etype = st.selectbox("Event type", m["event_types"])
+            uses_season = any(m["resources"][n]["uses_season"] for n in m["groups"][group])
+            if uses_season:
+                season = st.selectbox("Season (water need is higher in summer)", m["seasons"],
+                                      index=m["seasons"].index("Winter"))
+            else:
+                season = "Winter"          # not used by chairs / tables
             att = st.number_input("Expected attendance (people)", min_value=1, value=450, step=1)
             dur = st.number_input("Duration (hours, 0.5-12)", min_value=0.5, max_value=12.0, value=3.0, step=0.5)
             rec = st.checkbox("Held every year", value=True)
@@ -118,15 +130,19 @@ def main():
         if not go:
             st.info(f"Enter the event details and press Estimate to see the {group.lower()} estimate.")
         else:
-            p = {"res": group, "type": etype, "att": float(att), "dur": float(dur), "rec": rec, "buf": float(buf)}
+            p = {"res": group, "type": etype, "att": float(att), "dur": float(dur), "rec": rec, "buf": float(buf), "season": season}
             err = validate(m, p)
             if err:
                 st.error(err)
             else:
                 all_warns = []
-                for name in m["groups"][group]:
+                many = len(m["groups"][group]) > 1
+                if many:
+                    st.info("**Either / or:** these are two ways to supply the same water. "
+                            "Arrange the containers **or** the bottles, not both.")
+                for i, name in enumerate(m["groups"][group]):
                     r = estimate_one(m, p, name)
-                    st.markdown(f"**{name}**")
+                    st.markdown(f"**{'Option ' + 'AB'[i] + ' – ' if many else ''}{name}**")
                     st.metric(label=r["unit"], value=f"{r['final']:,}")
                     squares = min(150, max(1, round(r["final"] / r["per"])))
                     st.markdown(f"<span style='color:#2c6b5a;letter-spacing:2px;line-height:1.3'>{'■' * squares}</span>",
@@ -139,7 +155,8 @@ def main():
                         f"- **Raw model estimate:** {r['lin']:.1f} {r['unit']}\n"
                         f"- **Safety buffer:** {p['buf']:g}% → {r['lin']:.1f} × {1 + p['buf'] / 100:.2f} = "
                         f"{r['lin'] * (1 + p['buf'] / 100):.1f}, rounded up to {r['final']}\n"
-                        f"- **Typical error:** about ±{r['rmse']:.{1 if r['rmse'] < 10 else 0}f} {r['unit']} on test data "
+                        + (f"- **Total water:** about {round(r['final'] * r['lpu'])} litres ({p['season']})\n" if r["lpu"] else "")
+                        + f"- **Typical error:** about ±{r['rmse']:.{1 if r['rmse'] < 10 else 0}f} {r['unit']} on test data "
                         f"(rough range {lo}–{hi} before buffer)\n"
                         f"- **Decision tree says:** {r['tre']:.0f} {r['unit']} (comparison only)")
                     all_warns += r["warns"]

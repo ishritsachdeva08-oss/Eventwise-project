@@ -35,14 +35,25 @@ for t in etype:
 df = pd.DataFrame(rows, columns=["event_type", "expected_attendance", "duration_hours",
                                  "recurring_annually", "actual_attendance", "chairs_required"])
 # --- DEMO resources (SYNTHETIC PLACEHOLDERS, invented patterns; replace with real data) ---
+# Dates are made first because the water demand depends on the SEASON (taken from the month of the event).
+dates = pd.to_datetime("2021-01-01") + pd.to_timedelta(np.sort(rng.integers(0, 365 * 5, N)), unit="D")
+SEASON_OF_MONTH = {1: "Winter", 2: "Winter", 3: "Summer", 4: "Summer", 5: "Summer", 6: "Summer",
+                   7: "Monsoon", 8: "Monsoon", 9: "Monsoon", 10: "Winter", 11: "Winter", 12: "Winter"}
+season = pd.Series(dates.month, index=df.index).map(SEASON_OF_MONTH)
+
 r2 = np.random.default_rng(99)
 OUTDOOR = {"Assembly": .35, "Annual Day": .30, "Sports Day": 1.0, "Parent-Teacher Meet": .30, "Workshop": .35, "Exhibition": .45}
-TABLES = {"Assembly": 1, "Annual Day": 2, "Sports Day": 3, "Parent-Teacher Meet": 6, "Workshop": 8, "Exhibition": 12}   # per 100 people
-litres = df.expected_attendance * (0.3 + 0.25 * df.duration_hours * df.event_type.map(OUTDOOR))
+TABLES = {"Assembly": 1, "Annual Day": 4, "Sports Day": 3, "Parent-Teacher Meet": 6, "Workshop": 8, "Exhibition": 12}   # per 100 people
+# WATER + TABLE ASSUMPTIONS - INVENTED demo values, NOT measured. Only the Annual Day numbers are set to match one school's
+# Annual Day planning sheet (~0.12 L per visitor in summer, ~0.065 L in winter, 100 ml bottles, tables = 4% of attendance). Change them here, then re-run the whole project.
+WATER_BASE_L = 0.03                                         # litres per person for any event
+WATER_PER_HOUR_L = 0.04                                     # extra litres per person per hour x outdoor share of the event type
+SEASON_EXTRA_L = {"Summer": 0.055, "Monsoon": 0.02, "Winter": 0.0}   # extra litres per person in that season
+litres_pp = WATER_BASE_L + WATER_PER_HOUR_L * df.duration_hours * df.event_type.map(OUTDOOR) + season.map(SEASON_EXTRA_L)
+litres = df.expected_attendance * litres_pp
 df["water_containers_required"] = np.maximum(1, np.round(litres / 20 * r2.normal(1, 0.08, N))).astype(int)   # 20-litre containers
 df["tables_required"] = np.maximum(1, np.round(df.expected_attendance / 100 * df.event_type.map(TABLES) * (1 + 0.03 * df.duration_hours) + r2.normal(0, 0.7, N))).astype(int)
-df["water_bottles_required"] = np.maximum(5, np.round(litres / 0.5 * r2.normal(1, 0.10, N))).astype(int)   # 500 ml bottles (drawn last: other columns unchanged)
-dates = pd.to_datetime("2021-01-01") + pd.to_timedelta(np.sort(rng.integers(0, 365 * 5, N)), unit="D")
+df["water_bottles_required"] = np.maximum(5, np.round(litres / 0.1 * r2.normal(1, 0.10, N))).astype(int)   # 100 ml bottles (the size in the school's own Annual Day plan) (drawn last: other columns unchanged)
 df.insert(0, "event_date", dates.strftime("%Y-%m-%d"))
 df.insert(0, "event_id", [f"EV{i:03d}" for i in range(1, N + 1)])
 

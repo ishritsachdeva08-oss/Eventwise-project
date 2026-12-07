@@ -163,86 +163,86 @@
   [
    "Water containers",
    "Baseline (training mean)",
-   9.11,
-   11.76,
-   -0.02
+   1.49,
+   1.85,
+   -0.007
   ],
   [
    "Water containers",
    "Linear Regression",
-   0.9,
-   1.95,
+   0.29,
+   0.43,
+   0.947
+  ],
+  [
+   "Water containers",
+   "Decision Tree",
+   0.32,
+   0.57,
+   0.903
+  ],
+  [
+   "Water containers",
+   "Random Forest",
+   0.21,
+   0.39,
+   0.955
+  ],
+  [
+   "Water bottles",
+   "Baseline (training mean)",
+   313.25,
+   391.93,
+   -0.01
+  ],
+  [
+   "Water bottles",
+   "Linear Regression",
+   36.18,
+   49.19,
+   0.984
+  ],
+  [
+   "Water bottles",
+   "Decision Tree",
+   90.67,
+   136.77,
+   0.877
+  ],
+  [
+   "Water bottles",
+   "Random Forest",
+   44.96,
+   65.19,
    0.972
   ],
   [
-   "Water containers",
-   "Decision Tree",
-   1.55,
-   2.3,
-   0.961
-  ],
-  [
-   "Water containers",
-   "Random Forest",
-   1.14,
-   1.8,
-   0.976
-  ],
-  [
-   "Water bottles",
-   "Baseline (training mean)",
-   365.39,
-   474.12,
-   -0.026
-  ],
-  [
-   "Water bottles",
-   "Linear Regression",
-   43.85,
-   60.53,
-   0.983
-  ],
-  [
-   "Water bottles",
-   "Decision Tree",
-   66.92,
-   108.4,
-   0.946
-  ],
-  [
-   "Water bottles",
-   "Random Forest",
-   47.1,
-   67.11,
-   0.979
-  ],
-  [
    "Tables",
    "Baseline (training mean)",
-   12.07,
-   17.03,
-   -0.014
+   13.69,
+   17.49,
+   -0.017
   ],
   [
    "Tables",
    "Linear Regression",
-   0.81,
-   0.93,
+   0.77,
+   0.9,
    0.997
   ],
   [
    "Tables",
    "Decision Tree",
-   1.38,
-   1.92,
-   0.987
+   1.65,
+   2.04,
+   0.986
   ],
   [
    "Tables",
    "Random Forest",
-   1.01,
-   1.23,
-   0.995
+   1.03,
+   1.3,
+   0.994
   ]
  ],
  "type_counts": {
@@ -301,6 +301,12 @@
   }
  },
  "n_features": 22,
+ "n_features_water": 28,
+ "seasons": [
+  "Monsoon",
+  "Summer",
+  "Winter"
+ ],
  "manual_10": [
   [
    278.3,
