@@ -98,6 +98,10 @@ def estimate_one(m, p, name):
 def main():
     st.set_page_config(page_title="EventWise", page_icon="🪑", layout="wide")
     m = load_model()
+    if "seasons" not in m or any("uses_season" not in r for r in m["resources"].values()):
+        st.error("The model file outputs/model_export.json in this repository is out of date. "
+                 "Upload the latest outputs/model_export.json together with streamlit_app.py and reboot the app.")
+        st.stop()
 
     st.title("EventWise")
     st.write("Estimate how many chairs and other reusable supplies to arrange for a school event, "

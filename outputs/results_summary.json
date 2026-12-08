@@ -368,5 +368,46 @@
    -2.7,
    7.3
   ]
- ]
+ ],
+ "real_case": {
+  "attendance": 850,
+  "rows": [
+   {
+    "item": "Chairs",
+    "used": "900",
+    "unit": "chairs",
+    "model_3h": 913,
+    "range": "870-960",
+    "diff_pct": 1.4,
+    "independent": "yes"
+   },
+   {
+    "item": "Tables",
+    "used": "34",
+    "unit": "tables",
+    "model_3h": 37,
+    "range": "36-37",
+    "diff_pct": 9.7,
+    "independent": "no (set to match)"
+   },
+   {
+    "item": "Water bottles (Summer)",
+    "used": "1020",
+    "unit": "bottles (100 ml)",
+    "model_3h": 1021,
+    "range": "914-1127",
+    "diff_pct": 0.1,
+    "independent": "no (set to match)"
+   },
+   {
+    "item": "Water bottles (Winter)",
+    "used": "550-600",
+    "unit": "bottles (100 ml)",
+    "model_3h": 594,
+    "range": "487-700",
+    "diff_pct": 3.3,
+    "independent": "no (set to match)"
+   }
+  ]
+ }
 }
