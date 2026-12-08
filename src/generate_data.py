@@ -43,10 +43,10 @@ season = pd.Series(dates.month, index=df.index).map(SEASON_OF_MONTH)
 
 r2 = np.random.default_rng(99)
 OUTDOOR = {"Assembly": .35, "Annual Day": .30, "Sports Day": 1.0, "Parent-Teacher Meet": .30, "Workshop": .35, "Exhibition": .45}
-TABLES = {"Assembly": 1, "Annual Day": 4, "Sports Day": 3, "Parent-Teacher Meet": 6, "Workshop": 8, "Exhibition": 12}   # per 100 people
+TABLES = {"Assembly": 1, "Annual Day": 3.7, "Sports Day": 3, "Parent-Teacher Meet": 6, "Workshop": 8, "Exhibition": 12}   # per 100 people
 # WATER + TABLE ASSUMPTIONS - INVENTED demo values, NOT measured. Only the Annual Day numbers are set to match one school's
-# Annual Day planning sheet (~0.12 L per visitor in summer, ~0.065 L in winter, 100 ml bottles, tables = 4% of attendance). Change them here, then re-run the whole project.
-WATER_BASE_L = 0.03                                         # litres per person for any event
+# Annual Day planning sheet (2.5-hour programme, 850 visitors: ~0.12 L per visitor in summer, ~0.065 L in winter, 100 ml bottles, 34 tables). Change them here, then re-run the whole project.
+WATER_BASE_L = 0.035                                         # litres per person for any event
 WATER_PER_HOUR_L = 0.04                                     # extra litres per person per hour x outdoor share of the event type
 SEASON_EXTRA_L = {"Summer": 0.055, "Monsoon": 0.02, "Winter": 0.0}   # extra litres per person in that season
 litres_pp = WATER_BASE_L + WATER_PER_HOUR_L * df.duration_hours * df.event_type.map(OUTDOOR) + season.map(SEASON_EXTRA_L)

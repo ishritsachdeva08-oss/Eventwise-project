@@ -57,7 +57,7 @@ footer{margin-top:20px;color:var(--mute);font-size:.88rem}
 <div id="warns"></div>
 </section></div>
 <div class="card wrap"><h2>How well did the models do? (<span id="mt">chairs</span>)</h2>
-<p class="mute">Scores on <span id="nt"></span> unseen test events (synthetic data). MAE and RMSE are in the unit shown for each resource; lower is better.</p>
+<p class="mute">Scores on <span id="nt"></span> unseen test events (synthetic data). MAE and RMSE are in the unit shown for each resource; lower is better.</p><p class="mute" id="realcheck" hidden></p>
 <table id="tbl"></table></div>
 <footer>Method: Linear Regression (primary) with a Decision Tree shown for comparison. Correlation in the data is not proof that one factor causes another. <span id="fbw" hidden>Feedback: <span id="fb"></span></span></footer>
 </main>
@@ -106,6 +106,7 @@ if(typeof document!=="undefined"){
   M.seasons.forEach(t=>{const o=document.createElement("option");o.textContent=t;$("season").appendChild(o)});
   $("season").value="Winter";
   $("nt").textContent=M.n_test;
+  if(M.real_check){const c=M.real_check,e=$("realcheck");e.hidden=false;e.textContent="Reality check: the models learn from synthetic data. For one real "+c.event+" ("+c.attendance+" expected visitors, "+c.duration_h+" h programme) EventWise estimated "+c.chairs_estimate+" chairs and the school arranged "+c.chairs_arranged+". One event cannot measure the typical error, so keep checking estimates by hand."}
   function renderTable(){const g=$("res").value;$("mt").textContent=g.toLowerCase();
   $("tbl").innerHTML="<tr><th>Model</th><th>MAE</th><th>RMSE</th><th>R²</th></tr>"+M.groups[g].map(n=>{const R=M.resources[n];
     return '<tr><td colspan="4" style="text-align:left;font-weight:700;color:var(--hall)">'+n+' – measured in '+R.unit+'</td></tr>'+

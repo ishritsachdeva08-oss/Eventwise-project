@@ -163,85 +163,85 @@
   [
    "Water containers",
    "Baseline (training mean)",
-   1.49,
-   1.85,
-   -0.007
+   1.52,
+   1.9,
+   -0.005
   ],
   [
    "Water containers",
    "Linear Regression",
    0.29,
-   0.43,
-   0.947
+   0.46,
+   0.941
   ],
   [
    "Water containers",
    "Decision Tree",
-   0.32,
-   0.57,
-   0.903
+   0.42,
+   0.71,
+   0.859
   ],
   [
    "Water containers",
    "Random Forest",
-   0.21,
-   0.39,
-   0.955
+   0.28,
+   0.5,
+   0.929
   ],
   [
    "Water bottles",
    "Baseline (training mean)",
-   313.25,
-   391.93,
+   320.23,
+   399.39,
    -0.01
   ],
   [
    "Water bottles",
    "Linear Regression",
-   36.18,
-   49.19,
+   37.71,
+   50.91,
    0.984
   ],
   [
    "Water bottles",
    "Decision Tree",
-   90.67,
-   136.77,
-   0.877
+   87.54,
+   128.17,
+   0.896
   ],
   [
    "Water bottles",
    "Random Forest",
-   44.96,
-   65.19,
-   0.972
+   45.54,
+   64.34,
+   0.974
   ],
   [
    "Tables",
    "Baseline (training mean)",
-   13.69,
-   17.49,
+   13.34,
+   17.32,
    -0.017
   ],
   [
    "Tables",
    "Linear Regression",
-   0.77,
+   0.76,
    0.9,
    0.997
   ],
   [
    "Tables",
    "Decision Tree",
-   1.65,
-   2.04,
-   0.986
+   1.67,
+   2.18,
+   0.984
   ],
   [
    "Tables",
    "Random Forest",
-   1.03,
-   1.3,
+   1.02,
+   1.34,
    0.994
   ]
  ],
@@ -300,6 +300,7 @@
    "6 h": 1.09
   }
  },
+ "noise_floor_rmse": 20.8,
  "n_features": 22,
  "n_features_water": 28,
  "seasons": [
@@ -371,41 +372,42 @@
  ],
  "real_case": {
   "attendance": 850,
+  "duration_h": 2.5,
   "rows": [
    {
     "item": "Chairs",
     "used": "900",
     "unit": "chairs",
-    "model_3h": 913,
-    "range": "870-960",
-    "diff_pct": 1.4,
+    "model": 891,
+    "range": "870-913",
+    "diff_pct": -1.0,
     "independent": "yes"
    },
    {
     "item": "Tables",
     "used": "34",
     "unit": "tables",
-    "model_3h": 37,
-    "range": "36-37",
-    "diff_pct": 9.7,
+    "model": 34,
+    "range": "34-35",
+    "diff_pct": 0.7,
     "independent": "no (set to match)"
    },
    {
     "item": "Water bottles (Summer)",
     "used": "1020",
     "unit": "bottles (100 ml)",
-    "model_3h": 1021,
-    "range": "914-1127",
-    "diff_pct": 0.1,
+    "model": 1013,
+    "range": "960-1066",
+    "diff_pct": -0.7,
     "independent": "no (set to match)"
    },
    {
     "item": "Water bottles (Winter)",
     "used": "550-600",
     "unit": "bottles (100 ml)",
-    "model_3h": 594,
-    "range": "487-700",
-    "diff_pct": 3.3,
+    "model": 589,
+    "range": "536-642",
+    "diff_pct": 2.5,
     "independent": "no (set to match)"
    }
   ]

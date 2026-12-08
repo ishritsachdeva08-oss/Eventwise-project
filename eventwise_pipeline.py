@@ -460,6 +460,7 @@ summary = {"rows_raw": int(len(raw)), "rows_clean": int(len(df)), "cleaning_log"
            "lr_coef": coef.to_dict(), "lr_intercept": float(lr.intercept_), "final_model": final_name,
            "extra_rows": extra_rows, "type_counts": df.event_type.value_counts().to_dict(),
            "best_model": best_name, "dt_params": dt_params, "rf_params": rf_params, "ablation_plain_lr": ablation, "chairs_per_person": chairs_per_person,
+           "noise_floor_rmse": round(float(np.sqrt(np.mean((0.05 * y_test + 3) ** 2))), 1),   # SYNTHETIC data only: the generator adds noise with sd = 0.05*chairs+3, so no model can beat this
            "n_features": len(FEATURES), "n_features_water": len(FEATURES_WATER), "seasons": SEASONS, "manual_10": manual.values.tolist()}
 (OUT / "results_summary.json").write_text(json.dumps(summary, indent=1))
 

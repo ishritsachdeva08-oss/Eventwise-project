@@ -2,7 +2,7 @@
 
 Runs the exported model (outputs/model_export.json) with plain Python, so only
 `streamlit` and `pandas` are needed on Streamlit Community Cloud.
-All data is SYNTHETIC - the estimate is advisory and a human organiser must review it.
+Training data is SYNTHETIC (checked against one real Annual Day) - the estimate is advisory and a human organiser must review it.
 """
 import json
 import math
@@ -170,6 +170,12 @@ def main():
     st.subheader(f"How well did the models do? ({group.lower()})")
     st.caption(f"Scores on {m['n_test']} unseen test events (synthetic data). MAE and RMSE are in the unit "
                "shown for each resource; lower is better.")
+    rc = m.get("real_check")
+    if rc:
+        st.caption(f"Reality check: the models learn from synthetic data. For one real {rc['event']} "
+                   f"({rc['attendance']} expected visitors, {rc['duration_h']:g} h programme) EventWise estimated "
+                   f"{rc['chairs_estimate']} chairs and the school arranged {rc['chairs_arranged']}. One event cannot "
+                   "measure the typical error, so keep checking estimates by hand.")
     for name in m["groups"][group]:
         R = m["resources"][name]
         st.markdown(f"**{name}** – measured in {R['unit']}")
@@ -177,7 +183,7 @@ def main():
         st.dataframe(df.style.format("{:.3f}", subset=["R²"]).format("{:.1f}", subset=["MAE", "RMSE"]))
 
     st.caption("Method: Linear Regression (primary) with a Decision Tree shown for comparison. "
-               "All data is synthetic, so scores say nothing about a real school. "
+               "The models are trained on synthetic data and checked against one real Annual Day, so scores do not prove accuracy at a real school. "
                "Correlation in the data is not proof that one factor causes another. "
                "A human organiser must review every estimate.")
 
